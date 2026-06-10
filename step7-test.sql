@@ -10,7 +10,7 @@ SELECT
 FROM 
     users 
 WHERE
-    created_at > '2024-01-01';
+    created_at = '2024';
 /*設問３*/
 SELECT
     * 
@@ -33,7 +33,7 @@ FROM
 JOIN
     orders
 ON
-    users.id = orders.id;
+    users.id = orders.user_id;
 /*設問６*/
 SELECT
    products.product_name as '商品名',
@@ -45,17 +45,17 @@ FROM
 JOIN
     order_items
 ON
-    products.id = order_items.id;
+    products.id = order_items.product_id;
 /*設問７*/
 SELECT
    users.name as '名前',
-   sum(order_items.quantity) as '注文件数'
+   COUNT(orders.id) as '注文件数'
 FROM
     users
 JOIN
-   order_items
+   orders
 ON
-    users.id = order_items.order_id
+    users.id = orders.user_id
 group by 
     users.id,
     users.name ;
@@ -66,9 +66,13 @@ SELECT
 FROM
     users
 JOIN
+    orders
+ON 
+    users.id = orders.user_id
+JOIN
     order_items 
 ON
-    users.id = order_items.order_id
+    orders.id= order_items.order_id
 JOIN
     products
 ON
@@ -83,9 +87,13 @@ SELECT
 FROM
     users
 JOIN
-    order_items 
+    orders 
 ON
-    users.id = order_items.order_id
+    users.id = orders.user_id
+JOIN
+    order_items
+ON 
+    orders.id = order_items.order_id
 JOIN
     products
 ON
@@ -120,11 +128,12 @@ JOIN
     orders
 ON
     users.id = orders.user_id
-GROUP BY
-    users.id,
-    users.name
-HAVING
-    orders.user_id NOT REGEXP '[0-9]';   /*正規表示と一致しない場合*/ 
+WHERE  
+    NOT EXISTS(
+        SELECT 1
+        FROM orders
+        WHERE users.id = orders.user.id
+    )
 /*設問１２*/
 SELECT
     order_items.order_id
@@ -137,7 +146,7 @@ ON
 GROUP BY
     order_items.order_id
 HAVING
-    COUNT(order_items.order_id) > 1;
+    COUNT(distinct order_items.order_id) > 1;
 /*設問１３*/
 SELECT
     users.name as '名前',
@@ -151,7 +160,7 @@ JOIN
 JOIN
     products ON order_items.product_id = products.id /**/
 WHERE
-    products.id = 1; /*商品ID＝１の商品名の表示*/
+    products.product_name = 'テレビ'; /*商品ID＝１の商品名の表示*/
 /*設問１４*/
 SELECT
     orders.order_date as '注文日',
@@ -185,46 +194,55 @@ LIMIT
     1;
 /*設問１６*/
 SELECT
-    DATE_FORMAT(orders.order_date, '%y-%M') as 注文月,
+    DATE_FORMAT(orders.order_date, '%Y-%m') as 注文月,
     COUNT(orders.id) as '注文件数'
 FROM
     orders
 GROUP BY
-    DATE_FORMAT(orders.order_date, '%y-%M') 
+    DATE_FORMAT(orders.order_date, '%Y-%m') 
 ORDER BY 
     注文月 ASC;
 /*設問１７*/
 SELECT
     products.product_name as '商品名',
-    SUM(order_items.quantity) as '注文数'
 FROM
     products
 JOIN
     order_items ON products.id = order_items.product_id
-GROUP BY
-    products.id,
-    products.product_name
-HAVING
-    SUM(order_items.quantity) = 0
-ORDER BY 
-    SUM(order_items.quantity) ASC;
+WHERE
+    NOT EXISTS(
+        SELECT 1
+        FROM products
+        WHERE products.id = order.items.product_id
+    )
 /*設問１８*/
 create index idx_order_items_product_id on order_items(product_id);
 /*設問１９*/
 SELECT
-    users.name as '名前',
-    AVG(products.price) as '平均額'
-FROM
-    users
-JOIN
-    orders ON users.id = orders.user_id
-JOIN
-    order_items ON orders.id = order_items.order_id
-JOIN
-    products ON order_items.product_id = products.id
+    sub.name AS '名前',
+    ROUND(AVG(sub.注文合計金額)) AS '平均額'
+FROM (
+    SELECT
+        users.id AS user_id,
+        users.name,
+        orders.id AS order_id,
+        SUM(products.price) AS 注文合計金額
+    FROM users
+    JOIN 
+        orders ON users.id = orders.user_id
+    JOIN
+        order_items ON orders.id = order_items.order_id
+    JOIN
+        products ON order_items.product_id = products.id
+    GROUP BY 
+        users.id, -- カンマ(,)からドット(.)に修正しました
+        users.name,
+        orders.id
+) sub
 GROUP BY
-    users.id,
-    users.name;
+    sub.user_id,
+    sub.name;
+    
 /*設問２０*/
 SELECT
     users.name as '名前',
@@ -235,6 +253,5 @@ JOIN
     orders ON users.id = orders.user_id
 GROUP BY 
     users.name,
-    users.id 
-HAVING
-    MAX(orders.order_date);
+    users.id ;
+    /*finished*/
