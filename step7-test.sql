@@ -238,3 +238,4 @@ GROUP BY
     users.id 
 HAVING
     MAX(orders.order_date);
+    /*finished*/
